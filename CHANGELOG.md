@@ -4,6 +4,27 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/).
 
+## [2.0.1] - 2026-12-30
+
+### Behoben
+
+- Ein gesperrter Link meldet dem Server die Restzeit. Ab owncloud.online 11.1.5
+  antworten damit auch die WebDAV-Adressen des Links mit 429 und `Retry-After`,
+  nicht mehr mit einem Serverfehler oder „Kennwort falsch“. In 11.1.0 bis 11.1.4
+  bleibt es dort beim Alten.
+
+### Neu
+
+- Verwaltung: Die Karte zeigt, unter welcher Adresse der Server die eigene
+  Anfrage sieht. Ersetzt ein Proxy oder eine Firewall die Adressen, trifft eine
+  Sperre alle, die dasselbe Konto oder denselben Link benutzen; bisher fiel das
+  erst auf, wenn es so weit war.
+
+### Geändert
+
+- Die Hinweise bei gesperrten Konten und Links und die Zeile im Protokoll nennen
+  die verbleibende Zeit, nicht mehr die ganze Sperrdauer.
+
 ## [2.0.0] - 2026-11-04
 
 Eigene Versionslinie des Redesign-Zweigs; Inhalt wie 1.5.4.

@@ -10,7 +10,8 @@ Die App zählt fehlgeschlagene Anmeldungen je Kombination aus Benutzername und
 IP-Adresse. Überschreitet die Zahl innerhalb eines Zeitfensters die erlaubte
 Toleranz, wird die Anmeldung für diese Kombination für die eingestellte Dauer
 abgewiesen — mit einem Hinweis, wie lange noch. Andere Nutzer und andere
-Adressen sind davon nicht betroffen.
+Adressen sind davon nicht betroffen. Für falsche Kennwörter an öffentlichen
+Links gilt dasselbe je Link und IP-Adresse.
 
 Ein Hintergrundauftrag (`OCA\BruteForceProtection\Jobs\ExpireOldAttempts`)
 räumt abgelaufene Einträge auf. Er läuft mit dem normalen Cron des Servers;
@@ -23,7 +24,7 @@ Beide Wege zeigen dieselbe Meldung samt Link zum Zurücksetzen des Passworts.
 
 ## Voraussetzungen
 
-* owncloud.online 11.x
+* owncloud.online ab 11.1
 * PHP 8.4
 * ein laufender Cron (`occ background:cron` empfohlen)
 
@@ -92,6 +93,15 @@ Proxy. Ohne korrekt gesetztes `trusted_proxies` in der `config.php` landen alle
 Fehlversuche auf einer einzigen Adresse — dann sperrt die App entweder alle
 gemeinsam oder gar nicht. Das ist die häufigste Fehlkonfiguration.
 
+**Hinter einer Firewall, die Absenderadressen ersetzt** (Quell-NAT), passiert
+dasselbe, und `trusted_proxies` hilft dort nicht: Die echte Adresse kommt gar
+nicht erst an. Dann muss die Firewall sie durchlassen oder ein Proxy davor sie
+in `X-Forwarded-For` mitgeben. Unter welcher Adresse der Server die eigene
+Anfrage sieht, zeigt die Karte unter Einstellungen → Sicherheit; bei
+fehlgeschlagenen Anmeldungen steht sie in `owncloud.log` unter `remoteAddr`. Ist
+es bei allen dieselbe, trifft eine Sperre alle, die dasselbe Konto oder denselben
+Link benutzen.
+
 **Die Sperre ersetzt keine starken Passwörter.** Sinnvoll ergänzt wird sie
 durch die Passwortrichtlinie und eine Zwei-Faktor-Anmeldung.
 
@@ -99,11 +109,11 @@ durch die Passwortrichtlinie und eine Zwei-Faktor-Anmeldung.
 
 | Symptom | Ursache | Abhilfe |
 | --- | --- | --- |
-| Es wird nie gesperrt | Cron läuft nicht, oder alle Anfragen kommen mit derselben Proxy-Adresse an | `occ background:cron` prüfen, `trusted_proxies` setzen |
-| Alle Nutzer gleichzeitig gesperrt | `trusted_proxies` fehlt, alle teilen sich eine Adresse | `trusted_proxies` auf die Proxy-Adresse setzen |
-| Sperre bleibt nach Ablauf bestehen | Aufräumauftrag läuft nicht | Cron prüfen; notfalls `occ background:queue:execute` |
+| Ein Konto wird von fremden Fehlversuchen mitgesperrt | Alle Anfragen kommen mit derselben Adresse an | `trusted_proxies` auf die Proxy-Adresse setzen; bei einer Firewall siehe oben |
+| Ein Konto wird immer wieder gesperrt | Ein Gerät oder Programm (Kalender, Netzlaufwerk, Synchronisation) meldet sich weiter mit dem alten Kennwort an | Kennwort dort ändern; `owncloud.log` nennt Zeit und Adresse |
+| Ein Konto wird trotz richtigen Kennworts gesperrt | Anmeldung mit der E-Mail-Adresse: Bis owncloud.online 11.1.4 zählt sie als Fehlversuch | Mit dem Benutzernamen anmelden oder auf 11.1.5 aktualisieren |
 
 ## Herkunft
 
 Fork der gleichnamigen ownCloud-App, gepflegt von der BW-Tech GmbH für
-owncloud.online und PHP 8.4. Lizenz: AGPLv3.
+owncloud.online und PHP 8.4. Lizenz: GPLv2.
