@@ -2,6 +2,7 @@
     "Preferences are saved" : "Einstellen wurden gespeichert.",
     "Inputs must be positive integers" : "Die Eingabe muss aus positiven ganzen Zahlen bestehen.",
     "Too many failed login attempts. Try again in %s minutes." : "Zu viele fehlerhafte Eingaben. Probiere es in %s Minuten noch einmal.",
+    "The server sees your request coming from the address %s. If that is not your own address, a proxy or a firewall replaces it. A ban then also affects everybody else who uses the same account or link." : "Der Server sieht deine Anfrage von der Adresse %s. Ist das nicht deine eigene Adresse, ersetzt sie ein Proxy oder eine Firewall. Eine Sperre trifft dann auch alle anderen, die dasselbe Konto oder denselben Link benutzen.",
     "Brute Force Protection" : "Schutz gegen Brute-Force-Angriffe",
     "Count failed login attempts over how many seconds?" : "Für wie viel Sekunden sollen fehlerhafte Login-Versuche gezählt werden?",
     "Ban after how many failed login attempts?" : "Nach wie vielen fehlerhaften Login-Versuchen soll eine Sperre verhängt werden?",

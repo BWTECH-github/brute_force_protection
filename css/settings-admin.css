@@ -10,6 +10,14 @@
 	grid-column: 1 / -1;
 }
 
+#brute-force-protection .bfp-address {
+	max-width: 80ch;
+	margin: 0 0 var(--oco-space-4, 16px);
+	font: 400 13px/1.5 var(--oco-font-text, system-ui, sans-serif);
+	color: var(--oco-text-secondary, #5b6675);
+	overflow-wrap: anywhere;
+}
+
 #brute-force-protection .bfp-form {
 	display: flex;
 	flex-direction: column;

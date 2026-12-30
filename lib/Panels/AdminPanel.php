@@ -20,14 +20,16 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-06-15.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
+ *   - show the address the server sees
  *   - Bundle expanded SaaS apps for 11.0.3
  */
 
 namespace OCA\BruteForceProtection\Panels;
 
 use OCA\BruteForceProtection\BruteForceProtectionConfig;
+use OCP\IRequest;
 use OCP\Settings\ISettings;
 use OCP\Template;
 
@@ -35,8 +37,12 @@ class AdminPanel implements ISettings {
 	/** @var BruteForceProtectionConfig */
 	private $config;
 
-	public function __construct(BruteForceProtectionConfig $config) {
+	/** @var IRequest */
+	private $request;
+
+	public function __construct(BruteForceProtectionConfig $config, IRequest $request) {
 		$this->config = $config;
+		$this->request = $request;
 	}
 
 	public function getPanel() {
@@ -45,6 +51,7 @@ class AdminPanel implements ISettings {
 		foreach ($params as $key => $value) {
 			$tmpl->assign($key, $value);
 		}
+		$tmpl->assign('address', $this->request->getRemoteAddress());
 		return $tmpl;
 	}
 

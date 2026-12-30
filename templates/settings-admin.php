@@ -22,8 +22,9 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-06-15.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
+ *   - show the address the server sees
  *   - WCAG 2.1 AA fixes for bundled plugin forks
  *   - Bundle expanded SaaS apps for 11.0.3
  */
@@ -35,6 +36,11 @@ style('brute_force_protection', 'settings-admin');
 ?>
 <div id="brute-force-protection" class="section">
 	<h2><?php p($l->t('Brute Force Protection')); ?></h2>
+	<?php /* Ersetzt ein Gerät vor dem Server die Adressen, fällt das sonst erst auf, wenn eine Sperre alle trifft. */ ?>
+	<p class="bfp-address"><?php p($l->t(
+		'The server sees your request coming from the address %s. If that is not your own address, a proxy or a firewall replaces it. A ban then also affects everybody else who uses the same account or link.',
+		[$_['address']]
+	)) ?></p>
 	<?php /* Echtes Formular: Enter in einem Feld speichert. novalidate, weil
 		js/settings-admin.js selbst prueft und die Meldung im Statusfeld zeigt
 		statt der Browser-Sprechblase. */ ?>

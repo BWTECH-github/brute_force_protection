@@ -7,6 +7,7 @@ OC.L10N.register(
     "Too many failed attempts. Try again in %s." : "Zu viele fehlgeschlagene Versuche. Versuche es in %s erneut.",
     "_ %n minute_::_ %n minutes_" : ["%n Minute","%n Minuten"],
     "_ %n hour_::_ %n hours_" : ["%n Stunde","%n Stunden"],
+    "The server sees your request coming from the address %s. If that is not your own address, a proxy or a firewall replaces it. A ban then also affects everybody else who uses the same account or link." : "Der Server sieht deine Anfrage von der Adresse %s. Ist das nicht deine eigene Adresse, ersetzt sie ein Proxy oder eine Firewall. Eine Sperre trifft dann auch alle anderen, die dasselbe Konto oder denselben Link benutzen.",
     "Brute Force Protection" : "Brute-Force-Schutz",
     "Count failed attempts over how many seconds?" : "Fehlversuche innerhalb wie vieler Sekunden zählen?",
     "Ban after how many failed attempts?" : "Sperre nach wie vielen gescheiterten Versuchen?",
