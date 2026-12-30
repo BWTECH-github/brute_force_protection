@@ -22,8 +22,10 @@
  *
  * @copyright Copyright (c) 2026, BW-Tech GmbH
  *
- * Modified by BW-Tech GmbH on 2026-06-15.
+ * Modified by BW-Tech GmbH on 2026-12-30.
  * Changes:
+ *   - name the time left instead of the whole ban period
+ *   - tell the core how long a link is locked
  *   - Bundle expanded SaaS apps for 11.0.3
  */
 
@@ -33,6 +35,7 @@ use OC\User\LoginException;
 use OCA\BruteForceProtection\Db\FailedLinkAccessMapper;
 use OCA\BruteForceProtection\Db\FailedLoginAttemptMapper;
 use OCA\BruteForceProtection\Exceptions\LinkAuthException;
+use OCO\Security\Bruteforce\TooManyAttemptsException;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\IL10N;
 use OCP\ILogger;
@@ -91,26 +94,18 @@ class Throttle {
 	 * return void
 	 */
 	public function applyBruteForcePolicyForLogin($uid, $ip) {
-		$banPeriod = $this->config->getBruteForceProtectionBanPeriod();
-		$lastAttempt = $this->loginAttemptMapper->getLastFailedLoginAttemptTimeForUidIpCombination($uid, $ip);
-		if ($lastAttempt === null || ($lastAttempt + $banPeriod) <= $this->timeFactory->getTime()) {
+		$remaining = $this->getRemainingBanTimeForLogin($uid, $ip);
+		if ($remaining <= 0) {
 			return;
 		}
-		$thresholdTime = $lastAttempt - $this->config->getBruteForceProtectionTimeThreshold();
-		if ($this->loginAttemptMapper->getFailedLoginCountForUidIpCombination($uid, $ip, $thresholdTime) >=
-			$this->config->getBruteForceProtectionFailTolerance()) {
-			$humanBanPeriod = $this->parseBanPeriodForHumans($banPeriod);
-			$this->logger->warning(
-				"User '{$uid}' is blocked for{$humanBanPeriod}. Too many failed login attempts",
-				['app' => 'brute_force_protection']
-			);
-			throw new LoginException(
-				$this->l->t(
-					"Too many failed login attempts. Try again in %s.",
-					[$this->parseBanPeriodForHumans($banPeriod)]
-				)
-			);
-		}
+		$humanRemaining = $this->parseBanPeriodForHumans($remaining);
+		$this->logger->warning(
+			"User '{$uid}' is blocked for{$humanRemaining}. Too many failed login attempts",
+			['app' => 'brute_force_protection']
+		);
+		throw new LoginException(
+			$this->l->t("Too many failed login attempts. Try again in %s.", [$humanRemaining])
+		);
 	}
 
 	/**
@@ -119,7 +114,7 @@ class Throttle {
 	 * Dieselbe Entscheidung wie applyBruteForcePolicyForLogin(), nur als Frage
 	 * statt als Ausnahme gestellt: das Anmeldeformular kann damit einen Hinweis
 	 * mit Restzeit zeigen, statt den Nutzer auf eine Fehlerseite ohne Formular zu
-	 * schicken. Die Methode aendert nichts und zaehlt nichts mit.
+	 * schicken. Die Methode ändert nichts und zählt nichts mit.
 	 *
 	 * @param string $uid
 	 * @param string $ip
@@ -150,21 +145,29 @@ class Throttle {
 	 * return void
 	 */
 	public function applyBruteForcePolicyForLinkShare($token, $ip) {
-		$banPeriod = $this->config->getBruteForceProtectionBanPeriod();
-		$lastAttempt = $this->linkAccessMapper->getLastFailedAccessTimeForTokenIpCombination($token, $ip) ;
-		if ($lastAttempt === null || ($lastAttempt + $banPeriod) <= $this->timeFactory->getTime()) {
+		$lastAttempt = $this->linkAccessMapper->getLastFailedAccessTimeForTokenIpCombination($token, $ip);
+		if ($lastAttempt === null) {
+			return;
+		}
+		$remaining = (int)($lastAttempt + $this->config->getBruteForceProtectionBanPeriod()
+			- $this->timeFactory->getTime());
+		if ($remaining <= 0) {
 			return;
 		}
 		$thresholdTime = $lastAttempt - $this->config->getBruteForceProtectionTimeThreshold();
-		if ($this->linkAccessMapper->getFailedAccessCountForTokenIpCombination($token, $ip, $thresholdTime) >=
+		if ($this->linkAccessMapper->getFailedAccessCountForTokenIpCombination($token, $ip, $thresholdTime) <
 			$this->config->getBruteForceProtectionFailTolerance()) {
-			throw new LinkAuthException(
-				$this->l->t(
-					"Too many failed attempts. Try again in %s.",
-					[$this->parseBanPeriodForHumans($banPeriod)]
-				)
-			);
+			return;
 		}
+		throw new LinkAuthException(
+			$this->l->t("Too many failed attempts. Try again in %s.", [$this->parseBanPeriodForHumans($remaining)]),
+			0,
+			// Der Kern macht daraus ab 11.1.5 auf jedem Weg 429 mit Retry-After. Ältere
+			// zeigen nur die Meldung; 11.1.0 kennt die Klasse noch nicht.
+			\class_exists(TooManyAttemptsException::class)
+				? new TooManyAttemptsException('share_password', $remaining)
+				: null
+		);
 	}
 
 	/**

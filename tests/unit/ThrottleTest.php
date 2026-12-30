@@ -29,6 +29,8 @@ use OCA\BruteForceProtection\Db\FailedLinkAccessMapper;
 use OCA\BruteForceProtection\Db\FailedLoginAttemptMapper;
 use OCA\BruteForceProtection\Throttle;
 use OCA\BruteForceProtection\BruteForceProtectionConfig;
+use OCA\BruteForceProtection\Exceptions\LinkAuthException;
+use OCO\Security\Bruteforce\TooManyAttemptsException;
 use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\IL10N;
 use OCP\ILogger;
@@ -70,6 +72,10 @@ class ThrottleTest extends TestCase {
 			->willReturnCallback(static function ($text, $params = []) {
 				return \vsprintf($text, (array)$params);
 			});
+		$this->lMock->method('n')
+			->willReturnCallback(static function ($singular, $plural, $count) {
+				return \str_replace('%n', (string)$count, $count === 1 ? $singular : $plural);
+			});
 		$this->loggerMock = $this->createMock(ILogger::class);
 		$this->timeFactoryMock = $this->createMock(ITimeFactory::class);
 		$this->configMock = $this->createMock(BruteForceProtectionConfig::class);
@@ -91,9 +97,12 @@ class ThrottleTest extends TestCase {
 	 * @param int $banPeriod
 	 * @param int $failTolerance
 	 * @param int $time
+	 * @param int $remaining
+	 * @param string $wait
 	 */
-	public function testApplyBruteForcePolicy($lastAttempt, $attemptCount, $banPeriod, $failTolerance, $time) {
+	public function testApplyBruteForcePolicy($lastAttempt, $attemptCount, $banPeriod, $failTolerance, $time, $remaining, $wait) {
 		$this->expectException(\OC\User\LoginException::class);
+		$this->expectExceptionMessage("Too many failed login attempts. Try again in  $wait.");
 
 		$this->loginAttemptMapper->expects($this->once())
 			->method('getLastFailedLoginAttemptTimeForUidIpCombination')
@@ -115,9 +124,12 @@ class ThrottleTest extends TestCase {
 		$this->throttle->applyBruteForcePolicyForLogin('test', '192.168.1.1');
 	}
 	public function bruteForceForLoginTestData() {
+		// Letzter Versuch, Versuche, Sperrdauer, Toleranz, Uhrzeit, Restzeit, Hinweis
 		return [
-			[5, 5, 10, 4, 14],
-			[0, 3, 300, 2, 250]
+			[5, 5, 10, 4, 14, 1, '1 minute'],
+			[0, 3, 300, 2, 250, 50, '1 minute'],
+			[1000, 3, 300, 3, 1100, 200, '4 minutes'],
+			[1000, 3, 7200, 3, 1001, 7199, '2 hours'],
 		];
 	}
 
@@ -128,10 +140,10 @@ class ThrottleTest extends TestCase {
 	 * @param int $banPeriod
 	 * @param int $failTolerance
 	 * @param int $time
+	 * @param int $remaining
+	 * @param string $wait
 	 */
-	public function testApplyBruteForcePolicyForLinkShare($lastAttempt, $attemptCount, $banPeriod, $failTolerance, $time) {
-		$this->expectException(\OCA\BruteForceProtection\Exceptions\LinkAuthException::class);
-
+	public function testApplyBruteForcePolicyForLinkShare($lastAttempt, $attemptCount, $banPeriod, $failTolerance, $time, $remaining, $wait) {
 		$this->linkAccessMapper->expects($this->once())
 			->method('getLastFailedAccessTimeForTokenIpCombination')
 			->with('test', '192.168.1.1')
@@ -149,12 +161,42 @@ class ThrottleTest extends TestCase {
 		$this->timeFactoryMock->expects($this->once())
 			->method('getTime')
 			->will($this->returnValue($time));
-		$this->throttle->applyBruteForcePolicyForLinkShare('test', '192.168.1.1');
+		try {
+			$this->throttle->applyBruteForcePolicyForLinkShare('test', '192.168.1.1');
+			$this->fail('The link is not locked');
+		} catch (LinkAuthException $e) {
+			$this->assertSame("Too many failed attempts. Try again in  $wait.", $e->getMessage());
+			// Daraus macht der Kern 429 mit Retry-After
+			$this->assertInstanceOf(TooManyAttemptsException::class, $e->getPrevious());
+			$this->assertSame($remaining, $e->getPrevious()->getRetryAfter());
+			$this->assertSame('share_password', $e->getPrevious()->getAction());
+		}
 	}
-	public function bruteForceLinkShareTestData() {
+
+	public function providesNoLock() {
 		return [
-			[5, 5, 10, 4, 14],
-			[0, 3, 300, 2, 250]
+			'no failed attempt' => [null, 0, 1000],
+			'too few failed attempts' => [990, 2, 1000],
+			'ban period just over' => [700, 3, 1000],
+			'ban period long over' => [10, 3, 1000],
 		];
+	}
+
+	/**
+	 * @dataProvider providesNoLock
+	 */
+	public function testNoLock($lastAttempt, $attemptCount, $time) {
+		$this->loginAttemptMapper->method('getLastFailedLoginAttemptTimeForUidIpCombination')->willReturn($lastAttempt);
+		$this->loginAttemptMapper->method('getFailedLoginCountForUidIpCombination')->willReturn($attemptCount);
+		$this->linkAccessMapper->method('getLastFailedAccessTimeForTokenIpCombination')->willReturn($lastAttempt);
+		$this->linkAccessMapper->method('getFailedAccessCountForTokenIpCombination')->willReturn($attemptCount);
+		$this->configMock->method('getBruteForceProtectionBanPeriod')->willReturn(300);
+		$this->configMock->method('getBruteForceProtectionTimeThreshold')->willReturn(60);
+		$this->configMock->method('getBruteForceProtectionFailTolerance')->willReturn(3);
+		$this->timeFactoryMock->method('getTime')->willReturn($time);
+
+		$this->throttle->applyBruteForcePolicyForLogin('test', '192.168.1.1');
+		$this->throttle->applyBruteForcePolicyForLinkShare('test', '192.168.1.1');
+		$this->assertSame(0, $this->throttle->getRemainingBanTimeForLogin('test', '192.168.1.1'));
 	}
 }
